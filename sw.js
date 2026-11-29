@@ -1,9 +1,14 @@
 // Iron Log offline cache. Bump VERSION when the app files change.
-const VERSION = "iron-log-v2";
+const VERSION = "iron-log-v3";
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  // cache: "reload" skips the browser's HTTP cache so a new version never stores old files.
+  e.waitUntil(
+    caches.open(VERSION)
+      .then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: "reload" }))))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener("activate", (e) => {
@@ -15,11 +20,12 @@ self.addEventListener("activate", (e) => {
 });
 
 // Serve from cache first (instant, works with no signal), refresh the cache in the background.
-function staleWhileRevalidate(event, cacheKey) {
+function staleWhileRevalidate(event, cacheKey, sameOrigin) {
   const key = cacheKey || event.request;
+  const fresh = sameOrigin ? fetch(event.request.url, { cache: "no-cache" }) : fetch(event.request);
   return caches.open(VERSION).then((cache) =>
     cache.match(key).then((cached) => {
-      const network = fetch(event.request)
+      const network = fresh
         .then((res) => {
           if (res && (res.ok || res.type === "opaque")) cache.put(key, res.clone());
           return res;
@@ -40,13 +46,13 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin === self.location.origin) {
     if (req.mode === "navigate") {
-      event.respondWith(staleWhileRevalidate(event, "./index.html"));
+      event.respondWith(staleWhileRevalidate(event, "./index.html", true));
     } else {
-      event.respondWith(staleWhileRevalidate(event));
+      event.respondWith(staleWhileRevalidate(event, null, true));
     }
     return;
   }
   if (url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com") {
-    event.respondWith(staleWhileRevalidate(event));
+    event.respondWith(staleWhileRevalidate(event, null, false));
   }
 });
