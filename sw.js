@@ -1,5 +1,5 @@
 // Iron Log offline cache. Bump VERSION when the app files change.
-const VERSION = "iron-log-v1";
+const VERSION = "iron-log-v2";
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => {
